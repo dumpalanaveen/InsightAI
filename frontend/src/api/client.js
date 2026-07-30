@@ -1,0 +1,131 @@
+import axios from "axios";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
+const client = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+client.interceptors.request.use((config) => {
+  const token = localStorage.getItem("insightai_token");
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+});
+
+client.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("insightai_token");
+      localStorage.removeItem("insightai_user");
+      window.location.href = "/login";
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export default client;
+
+// --------------------
+// Authentication API
+// --------------------
+
+export const authAPI = {
+  register: (data) => client.post("/api/auth/register", data),
+
+  login: (data) => client.post("/api/auth/login", data),
+
+  me: () => client.get("/api/auth/me"),
+};
+
+// --------------------
+// Dataset API
+// --------------------
+
+export const datasetAPI = {
+  upload: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+
+    return client.post("/api/datasets/upload", form, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+  },
+
+  list: () => client.get("/api/datasets"),
+
+  preview: (id) => client.get(`/api/datasets/${id}/preview`),
+
+  delete: (id) => client.delete(`/api/datasets/${id}`),
+};
+
+// --------------------
+// Document API
+// --------------------
+
+export const documentAPI = {
+  upload: (file) => {
+    const form = new FormData();
+    form.append("file", file);
+
+    return client.post("/api/documents/upload", form, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+  },
+
+  list: () => client.get("/api/documents"),
+
+  delete: (id) => client.delete(`/api/documents/${id}`),
+};
+
+// --------------------
+// Chat API
+// --------------------
+
+export const chatAPI = {
+  send: (payload) => client.post("/api/chat", payload),
+
+  conversations: () => client.get("/api/chat/conversations"),
+
+  messages: (conversationId) =>
+    client.get(`/api/chat/conversations/${conversationId}/messages`),
+};
+
+// --------------------
+// Analytics API
+// --------------------
+
+export const analyticsAPI = {
+  dashboard: (datasetId) =>
+    client.get(`/api/analytics/${datasetId}/dashboard`),
+
+  insights: (datasetId) =>
+    client.get(`/api/analytics/${datasetId}/insights`),
+};
+
+// --------------------
+// Reports API
+// --------------------
+
+export const reportAPI = {
+  list: () => client.get("/api/reports"),
+
+  generate: (datasetId) =>
+    client.post(`/api/reports/generate/${datasetId}`),
+
+  downloadUrl: (id) =>
+    `${API_BASE_URL}/api/reports/${id}/download`,
+
+  delete: (id) =>
+    client.delete(`/api/reports/${id}`),
+};

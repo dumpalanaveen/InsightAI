@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+
+# Backend storage / data
+backend/storage/uploads/*
+backend/storage/chroma_db/*
+backend/storage/reports/*
+backend/storage/*.db
+!backend/storage/uploads/.gitkeep
+!backend/storage/chroma_db/.gitkeep
+!backend/storage/reports/.gitkeep
+
+# Env files
+.env
+backend/.env
+frontend/.env
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
