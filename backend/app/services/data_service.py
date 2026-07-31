@@ -102,3 +102,25 @@ def detect_outliers(df: pd.DataFrame, col: str) -> Dict[str, Any]:
         "lower_bound": float(lower),
         "upper_bound": float(upper),
     }
+    
+def get_dataset_summary(dataset):
+    df = load_dataframe(dataset.filepath)
+
+    stats = get_stats(df)
+    correlations = detect_correlations(df)
+
+    summary = f"""
+Rows: {stats['shape'][0]}
+Columns: {stats['shape'][1]}
+
+Columns:
+{', '.join(stats['dtypes'].keys())}
+
+Missing values:
+{stats['nulls']}
+
+Strong correlations:
+{correlations[:5]}
+"""
+
+    return summary

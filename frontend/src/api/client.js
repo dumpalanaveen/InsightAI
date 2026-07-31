@@ -123,8 +123,10 @@ export const reportAPI = {
   generate: (datasetId) =>
     client.post(`/api/reports/generate/${datasetId}`),
 
-  downloadUrl: (id) =>
-    `${API_BASE_URL}/api/reports/${id}/download`,
+  download: (id) =>
+  client.get(`/api/reports/${id}/download`, {
+    responseType: "blob",
+  }),
 
   delete: (id) =>
     client.delete(`/api/reports/${id}`),

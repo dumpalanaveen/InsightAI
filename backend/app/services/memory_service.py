@@ -14,20 +14,53 @@ from sqlalchemy.orm import Session
 from app.db import models
 
 
-def get_or_create_conversation(db: Session, user_id: str, conversation_id: Optional[str],
-                                dataset_id: Optional[str] = None) -> models.Conversation:
+def get_or_create_conversation(
+    db: Session,
+    user_id: str,
+    conversation_id: Optional[str],
+    dataset_id: Optional[str] = None,
+) -> models.Conversation:
+
+    # 1. If conversation ID is provided, return it
     if conversation_id:
-        convo = db.query(models.Conversation).filter(
-            models.Conversation.id == conversation_id,
-            models.Conversation.owner_id == user_id,
-        ).first()
+        convo = (
+            db.query(models.Conversation)
+            .filter(
+                models.Conversation.id == conversation_id,
+                models.Conversation.owner_id == user_id,
+            )
+            .first()
+        )
+
         if convo:
             return convo
 
-    convo = models.Conversation(owner_id=user_id, dataset_id=dataset_id, title="New Conversation")
+    # 2. If dataset is provided, reuse existing conversation
+    if dataset_id:
+        convo = (
+            db.query(models.Conversation)
+            .filter(
+                models.Conversation.owner_id == user_id,
+                models.Conversation.dataset_id == dataset_id,
+            )
+            .order_by(models.Conversation.created_at.desc())
+            .first()
+        )
+
+        if convo:
+            return convo
+
+    # 3. Otherwise create a new conversation
+    convo = models.Conversation(
+        owner_id=user_id,
+        dataset_id=dataset_id,
+        title="New Conversation",
+    )
+
     db.add(convo)
     db.commit()
     db.refresh(convo)
+
     return convo
 
 

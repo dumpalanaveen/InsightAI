@@ -8,9 +8,13 @@ export default function Reports() {
   const [reports, setReports] = useState([]);
   const [generating, setGenerating] = useState(false);
 
-  const loadReports = () => {
-    reportAPI.list().then((res) => setReports(res.data));
-  };
+  const loadReports = async () => {
+  const res = await reportAPI.list();
+
+  console.log("Reports response:", res.data);
+
+  setReports(res.data);
+};
 
   useEffect(() => {
     datasetAPI.list().then((res) => {
@@ -30,12 +34,36 @@ export default function Reports() {
     setGenerating(true);
 
     try {
-      await reportAPI.generate(datasetId);
-      loadReports();
+      const res = await reportAPI.generate(datasetId);
+
+console.log("Generate response:", res.data);
+
+await loadReports();
     } finally {
       setGenerating(false);
     }
   };
+
+  const handleDownload = async (reportId, title) => {
+  try {
+    const response = await reportAPI.download(reportId);
+
+    const url = window.URL.createObjectURL(response.data);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${title}.pdf`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error(error);
+    alert("Failed to download report.");
+  }
+};
 
   const handleDelete = async (reportId) => {
     const confirmed = window.confirm(
@@ -118,14 +146,12 @@ export default function Reports() {
                 </div>
 
                 <div className="flex gap-2">
-                  <a
-                    href={reportAPI.downloadUrl(r.id)}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    onClick={() => handleDownload(r.id, r.title)}
                     className="btn-secondary text-sm"
                   >
                     Download PDF
-                  </a>
+                  </button>
 
                   <button
                     onClick={() => handleDelete(r.id)}

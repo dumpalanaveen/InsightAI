@@ -33,8 +33,6 @@ def list_reports(
         }
         for r in reports
     ]
-
-
 @router.get("/{report_id}/download")
 def download_report(
     report_id: str,
@@ -83,3 +81,45 @@ def delete_report(
     db.commit()
 
     return None
+
+@router.post("/generate/{dataset_id}")
+def generate_report(
+    dataset_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    dataset = db.query(models.Dataset).filter(
+        models.Dataset.id == dataset_id,
+        models.Dataset.owner_id == user.id
+    ).first()
+
+    if not dataset:
+        raise HTTPException(status_code=404, detail="Dataset not found")
+
+    data_summary = data_service.get_dataset_summary(dataset)
+
+    recommendations = gemini_service.generate_recommendations(data_summary)
+
+    filepath = report_service.generate_report_pdf(
+    title=f"Report for {dataset.filename}",
+    dataset_summary=f"Dataset: {dataset.filename}",
+    data_summary=data_summary,
+    recommendations=recommendations,
+)
+
+    report = models.Report(
+    title=f"{dataset.filename} Report",
+    filepath=filepath,
+    owner_id=user.id,
+    dataset_id=dataset.id,
+)
+
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+
+    return {
+        "id": report.id,
+        "title": report.title,
+        "download_url": f"/api/reports/{report.id}/download",
+    }

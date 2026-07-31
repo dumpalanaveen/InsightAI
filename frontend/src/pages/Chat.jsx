@@ -22,8 +22,87 @@ export default function Chat() {
   const bottomRef = useRef(null);
 
   useEffect(() => {
-    datasetAPI.list().then((res) => setDatasets(res.data));
-  }, []);
+  const loadData = async () => {
+    // Load datasets
+    const datasetsRes = await datasetAPI.list();
+    setDatasets(datasetsRes.data);
+
+    try {
+      let conversationId = null;
+
+if (datasetId) {
+  conversationId = localStorage.getItem(
+    `conversation_${datasetId}`
+  );
+} else {
+  conversationId = localStorage.getItem(
+    "conversation_general"
+  );
+}
+
+      if (!conversationId) {
+        setConversationId(null);
+        setMessages([]);
+        return;
+      }
+
+      if (conversationId) {
+        const msgRes = await chatAPI.messages(conversationId);
+
+        setConversationId(conversationId);
+        setMessages(msgRes.data);
+
+        if (datasetId) {
+            localStorage.setItem(
+              `conversation_${datasetId}`,
+              conversationId
+            );
+        } else {
+          localStorage.setItem(
+            "conversation_general",
+            conversationId
+          );
+        }
+      }
+
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  loadData();
+}, []);
+
+useEffect(() => {
+  const loadConversation = async () => {
+    let id = null;
+
+    if (datasetId) {
+      id = localStorage.getItem(`conversation_${datasetId}`);
+    } else {
+      id = localStorage.getItem("conversation_general");
+    }
+
+    if (!id) {
+      setConversationId(null);
+      setMessages([]);
+      return;
+    }
+
+    try {
+      const res = await chatAPI.messages(id);
+
+      setConversationId(id);
+      setMessages(res.data);
+    } catch (err) {
+      console.log(err);
+      setConversationId(null);
+      setMessages([]);
+    }
+  };
+
+  loadConversation();
+}, [datasetId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -45,6 +124,18 @@ export default function Chat() {
         message: userMsg.content,
       });
       setConversationId(res.data.conversation_id);
+
+       if (datasetId) {
+          localStorage.setItem(
+            `conversation_${datasetId}`,
+            res.data.conversation_id
+          );
+        } else {
+          localStorage.setItem(
+            "conversation_general",
+            res.data.conversation_id
+          );
+        }
       setMessages((prev) => [...prev, { ...res.data.reply, agents: res.data.agents_invoked }]);
     } catch (err) {
       setMessages((prev) => [

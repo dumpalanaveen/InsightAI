@@ -42,3 +42,18 @@ def generate_json(prompt: str, system_instruction: str = "") -> str:
         return response.text
     except Exception as e:
         return '{"error": "%s"}' % str(e).replace('"', "'")
+def generate_recommendations(summary: str) -> str:
+    prompt = f"""
+You are a senior data analyst.
+
+Based on this dataset summary, provide:
+
+1. Key insights
+2. Business recommendations
+3. Potential risks
+
+Dataset Summary:
+{summary}
+"""
+
+    return generate(prompt)
