@@ -35,3 +35,12 @@ class ConversationOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ConversationCreate(BaseModel):
+    dataset_id: Optional[str] = None
+    title: Optional[str] = None
+
+
+class ConversationUpdate(BaseModel):
+    title: str

@@ -97,6 +97,15 @@ export const chatAPI = {
 
   conversations: () => client.get("/api/chat/conversations"),
 
+  createConversation: (payload = {}) =>
+    client.post("/api/chat/conversations", payload),
+
+  renameConversation: (conversationId, title) =>
+    client.patch(`/api/chat/conversations/${conversationId}`, { title }),
+
+  deleteConversation: (conversationId) =>
+    client.delete(`/api/chat/conversations/${conversationId}`),
+
   messages: (conversationId) =>
     client.get(`/api/chat/conversations/${conversationId}/messages`),
 };
