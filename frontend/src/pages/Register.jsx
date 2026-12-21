@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
+import AuthPage from "../components/AuthPage";
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,69 +18,110 @@ export default function Register() {
     setError("");
     setLoading(true);
     try {
-      await register(fullName, email, password);
-      navigate("/dashboard");
+      await register(fullName.trim(), email.trim(), password);
+      navigate(state?.from || "/dashboard", {
+        replace: true,
+        state: { question: state?.question },
+      });
     } catch (err) {
-      setError(err.response?.data?.detail || "Registration failed");
+      setError(
+        err.response?.data?.detail ||
+          "We couldn’t create your account. Check your connection and try again.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-900 to-brand-700 px-4">
-      <div className="card w-full max-w-md">
-        <h1 className="text-2xl font-bold text-brand-900 mb-1">Create your account</h1>
-        <p className="text-slate-500 text-sm mb-6">Start analyzing your data with AI</p>
+    <AuthPage register>
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
 
-        {error && <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-4">{error}</div>}
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <div>
+          <label
+            htmlFor="register-name"
+            className="text-sm font-bold text-slate-800"
+          >
+            Full name
+          </label>
+          <input
+            id="register-name"
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="input-field mt-2"
+            placeholder="Jane Doe"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="register-email"
+            className="text-sm font-bold text-slate-800"
+          >
+            Email address
+          </label>
+          <input
+            id="register-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input-field mt-2"
+            placeholder="you@company.com"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="register-password"
+            className="text-sm font-bold text-slate-800"
+          >
+            Password
+          </label>
+          <input
+            id="register-password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="input-field mt-2"
+            placeholder="At least 6 characters"
+          />
+          <p className="mt-1.5 text-xs text-slate-400">
+            Use at least 6 characters.
+          </p>
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn-primary w-full !py-3.5"
+        >
+          {loading ? "Creating your account…" : "Create your account"}
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-slate-700">Full name</label>
-            <input
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="input-field mt-1"
-              placeholder="Jane Doe"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-slate-700">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field mt-1"
-              placeholder="you@company.com"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-slate-700">Password</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field mt-1"
-              placeholder="At least 6 characters"
-            />
-          </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? "Creating account..." : "Create account"}
-          </button>
-        </form>
-
-        <p className="text-sm text-slate-500 mt-6 text-center">
-          Already have an account?{" "}
-          <Link to="/login" className="text-brand-500 font-medium">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+      <p className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-500">
+        Already have an account?{" "}
+        <Link
+          state={state}
+          to="/login"
+          className="font-bold text-brand-700 hover:text-brand-500"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthPage>
   );
 }

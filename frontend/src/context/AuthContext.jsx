@@ -5,22 +5,34 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("insightai_user");
-    return stored ? JSON.parse(stored) : null;
+    try {
+      const stored = localStorage.getItem("insightai_user");
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      localStorage.removeItem("insightai_user");
+      return null;
+    }
   });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("insightai_token");
-    if (token && !user) {
+    if (token) {
       authAPI
         .me()
-        .then((res) => setUser(res.data))
+        .then((res) => {
+          setUser(res.data);
+          localStorage.setItem("insightai_user", JSON.stringify(res.data));
+        })
         .catch(() => {
           localStorage.removeItem("insightai_token");
+          localStorage.removeItem("insightai_user");
+          setUser(null);
         })
         .finally(() => setLoading(false));
     } else {
+      localStorage.removeItem("insightai_user");
+      setUser(null);
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

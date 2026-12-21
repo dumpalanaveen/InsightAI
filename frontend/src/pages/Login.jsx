@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
+import AuthPage from "../components/AuthPage";
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,58 +17,89 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(email, password);
-      navigate("/dashboard");
+      await login(email.trim(), password);
+      navigate(state?.from || "/dashboard", {
+        replace: true,
+        state: { question: state?.question },
+      });
     } catch (err) {
-      setError(err.response?.data?.detail || "Login failed");
+      setError(
+        err.response?.data?.detail ||
+          "We couldn’t sign you in. Check your connection and try again.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-900 to-brand-700 px-4">
-      <div className="card w-full max-w-md">
-        <h1 className="text-2xl font-bold text-brand-900 mb-1">Welcome back</h1>
-        <p className="text-slate-500 text-sm mb-6">Sign in to InsightAI</p>
+    <AuthPage>
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
 
-        {error && <div className="bg-red-50 text-red-600 text-sm p-3 rounded-lg mb-4">{error}</div>}
+      <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+        <div>
+          <label
+            htmlFor="login-email"
+            className="text-sm font-bold text-slate-800"
+          >
+            Email address
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input-field mt-2"
+            placeholder="you@company.com"
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="login-password"
+            className="text-sm font-bold text-slate-800"
+          >
+            Password
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="input-field mt-2"
+            placeholder="Enter your password"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn-primary w-full !py-3.5"
+        >
+          {loading ? "Signing in…" : "Sign in to InsightAI"}
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-slate-700">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field mt-1"
-              placeholder="you@company.com"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-slate-700">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field mt-1"
-              placeholder="••••••••"
-            />
-          </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full">
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <p className="text-sm text-slate-500 mt-6 text-center">
-          Don't have an account?{" "}
-          <Link to="/register" className="text-brand-500 font-medium">
-            Create one
-          </Link>
-        </p>
-      </div>
-    </div>
+      <p className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-500">
+        New to InsightAI?{" "}
+        <Link
+          state={state}
+          to="/register"
+          className="font-bold text-brand-700 hover:text-brand-500"
+        >
+          Create an account
+        </Link>
+      </p>
+    </AuthPage>
   );
 }

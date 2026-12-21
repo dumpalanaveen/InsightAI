@@ -1,170 +1,152 @@
-import { useEffect, useState } from "react";
 import Layout from "../components/Layout";
-import { reportAPI, datasetAPI } from "../api/client";
-
+import { useWorkspace } from "../components/useWorkspace";
+import { reportAPI } from "../api/client";
+import {
+  DatasetSelect,
+  Delete,
+  ReportPreview,
+  date,
+} from "../components/WorkspaceParts";
 export default function Reports() {
-  const [datasets, setDatasets] = useState([]);
-  const [datasetId, setDatasetId] = useState("");
-  const [reports, setReports] = useState([]);
-  const [generating, setGenerating] = useState(false);
+  const {
+    busy,
+    error,
+    run,
+    refresh,
+    search,
+    setSearch,
+    selected,
+    select,
+    filtered,
+    remove,
+    reports,
+    selection,
+    datasetId,
+  } = useWorkspace("reports datasets");
 
-  const loadReports = async () => {
-  const res = await reportAPI.list();
-
-  console.log("Reports response:", res.data);
-
-  setReports(res.data);
-};
-
-  useEffect(() => {
-    datasetAPI.list().then((res) => {
-      setDatasets(res.data);
-
-      if (res.data.length > 0) {
-        setDatasetId(res.data[0].id);
-      }
+  function generate() {
+    run(async () => {
+      const r = await reportAPI.generate(datasetId);
+      setSearch("");
+      select(r.data.id);
+      await refresh("reports");
     });
-
-    loadReports();
-  }, []);
-
-  const handleGenerate = async () => {
-    if (!datasetId) return;
-
-    setGenerating(true);
-
-    try {
-      const res = await reportAPI.generate(datasetId);
-
-console.log("Generate response:", res.data);
-
-await loadReports();
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleDownload = async (reportId, title) => {
-  try {
-    const response = await reportAPI.download(reportId);
-
-    const url = window.URL.createObjectURL(response.data);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${title}.pdf`;
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    window.URL.revokeObjectURL(url);
-  } catch (error) {
-    console.error(error);
-    alert("Failed to download report.");
   }
-};
-
-  const handleDelete = async (reportId) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this report?"
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await reportAPI.delete(reportId);
-
-      setReports((prev) =>
-        prev.filter((report) => report.id !== reportId)
-      );
-    } catch (error) {
-      console.error(error);
-      alert("Failed to delete report.");
-    }
-  };
+  function download(r) {
+    run(async () => {
+      const response = await reportAPI.download(r.id);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(response.data);
+      link.download = r.title + ".pdf";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    });
+  }
 
   return (
-    <Layout>
-      <h1 className="text-2xl font-bold text-slate-900">Reports</h1>
+    <Layout busy={busy} error={error}>
+      <main className="max-w-6xl mx-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-brand-900">
+              Reports
+            </h1>
+            <p className="font-body text-body-md text-slate-600">
+              Generate, manage, and download analytical PDF reports.
+            </p>
+          </div>
+          <div className="relative flex items-center w-64">
+            <span
+              aria-hidden="true"
+              className="material-symbols-outlined text-slate-600 text-[18px] absolute left-3 pointer-events-none"
+            >
+              search
+            </span>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search reports"
+              className="w-full pl-9 pr-3 py-2 rounded bg-white border border-slate-300 text-brand-900 font-body text-body-md placeholder:text-slate-600 focus:outline-none focus:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500"
+              placeholder="Search reports..."
+              type="search"
+            />
+          </div>
+        </div>
 
-      <p className="text-slate-500 mt-1 text-sm">
-        Generate a downloadable PDF report combining data insights,
-        document findings, and business recommendations.
-      </p>
+        <section className="bg-white text-slate-900 rounded-lg p-gutter-lg surface flex flex-col md:flex-row items-start md:items-end justify-between gap-gutter-md">
+          <div className="flex-1 w-full flex flex-col gap-1.5">
+            <label
+              className="font-label text-label-md text-slate-900"
+              htmlFor="report-title-input"
+            >
+              Dataset for the report
+            </label>
+            <DatasetSelect {...selection} id="report-title-input" />
+            {!busy && !datasetId && (
+              <a className="text-brand-500" href="/files?type=datasets">
+                Upload a dataset →
+              </a>
+            )}
+          </div>
+          <button
+            disabled={busy || !datasetId}
+            onClick={generate}
+            className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-brand-500 text-white font-label text-label-lg hover:bg-brand-600 transition-colors duration-state-change shrink-0"
+            type="button"
+          >
+            <span
+              aria-hidden="true"
+              className="material-symbols-outlined text-[18px]"
+            >
+              picture_as_pdf
+            </span>
+            <span>Generate PDF Report</span>
+          </button>
+        </section>
 
-      <div className="card mt-6 flex items-center gap-3">
-        <select
-          value={datasetId}
-          onChange={(e) => setDatasetId(e.target.value)}
-          className="input-field flex-1"
-        >
-          {datasets.length === 0 && (
-            <option value="">Upload a dataset first</option>
-          )}
-
-          {datasets.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.filename}
-            </option>
-          ))}
-        </select>
-
-        <button
-          onClick={handleGenerate}
-          disabled={!datasetId || generating}
-          className="btn-primary shrink-0"
-        >
-          {generating ? "Generating..." : "Generate report"}
-        </button>
-      </div>
-
-      <div className="card mt-6">
-        <h2 className="font-semibold text-slate-800 mb-3">
-          Your reports
-        </h2>
-
-        {reports.length === 0 ? (
-          <p className="text-sm text-slate-400">
-            No reports generated yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {reports.map((r) => (
-              <li
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+          <div className="lg:col-span-5 flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-sm text-brand-900">
+              Generated Reports ({reports.length})
+            </h2>
+            {filtered.map((r) => (
+              <article
                 key={r.id}
-                className="py-3 flex items-center justify-between"
+                className={
+                  "panel border-2 " +
+                  (selected?.id === r.id
+                    ? "border-brand-500"
+                    : "border-transparent")
+                }
               >
-                <div>
-                  <p className="font-medium text-slate-800">
-                    {r.title}
-                  </p>
-
-                  <p className="text-xs text-slate-400">
-                    {new Date(r.created_at).toLocaleString()}
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleDownload(r.id, r.title)}
-                    className="btn-secondary text-sm"
-                  >
+                <button
+                  className="text-title-md text-left break-all"
+                  onClick={() => select(r.id)}
+                >
+                  {r.title}
+                </button>
+                <p className="text-body-sm my-2">{date(r.created_at)}</p>
+                <div className="flex flex-wrap gap-4 items-center">
+                  <button className="action" onClick={() => download(r)}>
                     Download PDF
                   </button>
-
-                  <button
-                    onClick={() => handleDelete(r.id)}
-                    className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm transition-colors"
-                  >
-                    Delete
-                  </button>
+                  <a href="/chat">Ask AI Analyst</a>
+                  <Delete onClick={() => remove(r)} />
                 </div>
-              </li>
+              </article>
             ))}
-          </ul>
-        )}
-      </div>
+            {!filtered.length && (
+              <p>
+                {search
+                  ? "No matching reports."
+                  : "You haven’t generated any reports yet."}
+              </p>
+            )}
+          </div>
+
+          <ReportPreview key={selected?.id} report={selected} />
+        </section>
+      </main>
     </Layout>
   );
 }

@@ -4,7 +4,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 const client = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: import.meta.env.DEV ? "/" : API_BASE_URL,
 });
 
 client.interceptors.request.use((config) => {
@@ -20,10 +20,17 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url || "";
+    const isAuthRequest = /\/api\/auth\/(login|register)$/.test(requestUrl);
+
+    // Invalid credentials belong on the login form. Only expire the local
+    // session when an authenticated endpoint rejects its bearer token.
+    if (error.response?.status === 401 && !isAuthRequest) {
       localStorage.removeItem("insightai_token");
       localStorage.removeItem("insightai_user");
-      window.location.href = "/login";
+      if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+        window.location.href = "/login";
+      }
     }
 
     return Promise.reject(error);

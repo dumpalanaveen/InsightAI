@@ -1,247 +1,186 @@
-import { useEffect, useRef, useState } from "react";
-import Plot from "react-plotly.js";
-import ReactMarkdown from "react-markdown";
 import Layout from "../components/Layout";
-import { chatAPI, datasetAPI } from "../api/client";
-
-const AGENT_LABELS = {
-  data_agent: "Data Agent",
-  rag_agent: "RAG Agent",
-  visualization_agent: "Visualization Agent",
-  recommendation_agent: "Recommendation Agent",
-  report_agent: "Report Agent",
-};
-
+import { useWorkspace } from "../components/useWorkspace";
+import ChatBubble from "../components/ChatBubble";
+import { useEffect, useState, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { chatAPI } from "../api/client";
+import { DatasetSelect } from "../components/WorkspaceParts";
 export default function Chat() {
-  const [datasets, setDatasets] = useState([]);
-  const [datasetId, setDatasetId] = useState("");
-  const [conversationId, setConversationId] = useState(null);
+  const { busy, error, run, refresh, datasets, threads, selection, datasetId } =
+    useWorkspace("threads datasets");
+
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const documentName = params.get("document");
+  const [question, setQuestion] = useState(
+    location.state?.question ||
+      (documentName ? "In " + documentName + ", " : ""),
+  );
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
-  const bottomRef = useRef(null);
-
-  useEffect(() => {
-  const loadData = async () => {
-    // Load datasets
-    const datasetsRes = await datasetAPI.list();
-    setDatasets(datasetsRes.data);
-
-    try {
-      let conversationId = null;
-
-if (datasetId) {
-  conversationId = localStorage.getItem(
-    `conversation_${datasetId}`
-  );
-} else {
-  conversationId = localStorage.getItem(
-    "conversation_general"
-  );
-}
-
-      if (!conversationId) {
-        setConversationId(null);
-        setMessages([]);
-        return;
-      }
-
-      if (conversationId) {
-        const msgRes = await chatAPI.messages(conversationId);
-
-        setConversationId(conversationId);
-        setMessages(msgRes.data);
-
-        if (datasetId) {
-            localStorage.setItem(
-              `conversation_${datasetId}`,
-              conversationId
-            );
-        } else {
-          localStorage.setItem(
-            "conversation_general",
-            conversationId
-          );
-        }
-      }
-
-    } catch (err) {
-      console.log(err);
-    }
-  };
-
-  loadData();
-}, []);
-
-useEffect(() => {
-  const loadConversation = async () => {
-    let id = null;
-
-    if (datasetId) {
-      id = localStorage.getItem(`conversation_${datasetId}`);
-    } else {
-      id = localStorage.getItem("conversation_general");
-    }
-
-    if (!id) {
-      setConversationId(null);
-      setMessages([]);
-      return;
-    }
-
-    try {
-      const res = await chatAPI.messages(id);
-
-      setConversationId(id);
-      setMessages(res.data);
-    } catch (err) {
-      console.log(err);
-      setConversationId(null);
-      setMessages([]);
-    }
-  };
-
-  loadConversation();
-}, [datasetId]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || sending) return;
-
-    const userMsg = { id: `local-${Date.now()}`, role: "user", content: input, created_at: new Date().toISOString() };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setSending(true);
-
-    try {
-      const res = await chatAPI.send({
-        conversation_id: conversationId,
-        dataset_id: datasetId || null,
-        message: userMsg.content,
+  const [conversation, setConversation] = useState(null);
+  const bottom = useRef(null);
+  const { user } = useAuth();
+  const memoryKey = (id) => "insightai:" + user.id + ":" + (id || "general");
+  function open(id) {
+    setMessages([]);
+    setConversation(null);
+    if (id)
+      run(async () => {
+        const r = await chatAPI.messages(id);
+        setConversation(id);
+        setMessages(r.data);
       });
-      setConversationId(res.data.conversation_id);
-
-       if (datasetId) {
-          localStorage.setItem(
-            `conversation_${datasetId}`,
-            res.data.conversation_id
-          );
-        } else {
-          localStorage.setItem(
-            "conversation_general",
-            res.data.conversation_id
-          );
-        }
-      setMessages((prev) => [...prev, { ...res.data.reply, agents: res.data.agents_invoked }]);
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: "assistant",
-          content: err.response?.data?.detail || "Something went wrong. Please try again.",
-          created_at: new Date().toISOString(),
-        },
-      ]);
-    } finally {
-      setSending(false);
-    }
+  }
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (busy || initialized.current) return;
+    initialized.current = true;
+    const thread = threads.find((t) => t.id === params.get("thread"));
+    if (thread) selection.setDatasetId(thread.dataset_id || "");
+    const saved = localStorage.getItem(memoryKey(datasetId));
+    if (!params.has("new") && !documentName)
+      open(thread?.id || threads.find((t) => t.id === saved)?.id);
+  }, [busy]);
+  const choose = {
+    ...selection,
+    setDatasetId: (id) => {
+      if (busy) return;
+      selection.setDatasetId(id);
+      open(localStorage.getItem(memoryKey(id)));
+    },
   };
-
-  return (
-    <Layout>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">AI Chat</h1>
-          <p className="text-slate-500 mt-1 text-sm">
-            Ask questions about your data or documents — a multi-agent system will route your question.
-          </p>
-        </div>
-        <select
-          value={datasetId}
-          onChange={(e) => setDatasetId(e.target.value)}
-          className="input-field w-64"
-        >
-          <option value="">No dataset context</option>
-          {datasets.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.filename}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="card flex flex-col h-[65vh]">
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-          {messages.length === 0 && (
-            <div className="text-center text-slate-400 text-sm mt-20">
-              Try: "What are the key trends in this dataset?" or "Summarize the uploaded PDF."
-            </div>
-          )}
-          {messages.map((m) => (
-            <ChatBubble key={m.id} message={m} />
-          ))}
-          <div ref={bottomRef} />
-        </div>
-
-        <form onSubmit={handleSend} className="flex gap-2 pt-4 border-t border-slate-100 mt-4">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask your AI data analyst..."
-            className="input-field flex-1"
-            disabled={sending}
-          />
-          <button type="submit" disabled={sending} className="btn-primary">
-            {sending ? "Thinking..." : "Send"}
-          </button>
-        </form>
-      </div>
-    </Layout>
-  );
-}
-
-function ChatBubble({ message }) {
-  const isUser = message.role === "user";
-  let chart = null;
-  if (message.chart_json) {
-    try {
-      chart = JSON.parse(message.chart_json);
-    } catch {
-      chart = null;
-    }
+  function send() {
+    if (!question.trim() || busy) return;
+    run(async () => {
+      const message = question.trim();
+      const { data } = await chatAPI.send({
+        conversation_id: conversation,
+        dataset_id: datasetId || null,
+        message,
+      });
+      setConversation(data.conversation_id);
+      localStorage.setItem(memoryKey(datasetId), data.conversation_id);
+      setMessages((old) => [
+        ...old,
+        { role: "user", id: "local" + Date.now(), content: message },
+        { ...data.reply, agents: data.agents_invoked },
+      ]);
+      setQuestion("");
+      requestAnimationFrame(() =>
+        bottom.current?.scrollIntoView({ block: "end" }),
+      );
+      await refresh("threads");
+    });
   }
 
   return (
-    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[80%] ${isUser ? "bg-brand-500 text-white" : "bg-slate-100 text-slate-800"} rounded-2xl px-4 py-3`}>
-        {!isUser && message.agents?.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-2">
-            {message.agents.map((a) => (
-              <span key={a} className="text-[10px] uppercase tracking-wide bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full">
-                {AGENT_LABELS[a] || a}
-              </span>
-            ))}
+    <Layout busy={busy} error={error}>
+      <main className="max-w-6xl mx-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-lg">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-brand-900">
+              AI Analyst
+            </h1>
+            <p className="font-body text-body-md text-slate-600">
+              Ask questions, create charts and explore your documents.
+            </p>
           </div>
-        )}
-        <div className="prose prose-sm max-w-none">
-          <ReactMarkdown>{message.content}</ReactMarkdown>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <DatasetSelect {...choose} general />
+            <a href="/files?type=documents" className="text-body-md">
+              {documentName || "Documents"}
+            </a>
+          </div>
         </div>
-        {chart && (
-          <div className="mt-3 bg-white rounded-xl p-2">
-            <Plot
-              data={chart.data}
-              layout={{ ...chart.layout, autosize: true, width: undefined, height: 320 }}
-              config={{ displayModeBar: false, responsive: true }}
-              style={{ width: "100%" }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <section className="lg:col-span-8 flex flex-col gap-gutter-md">
+            {!messages.length && !busy && (
+              <div className="panel welcome">
+                <h2>What would you like to know?</h2>
+                <p>
+                  Select a dataset or ask about an indexed document. Try one of
+                  these questions to get started.
+                </p>
+                {[
+                  "What are the main trends in my data?",
+                  "Show me a chart of the top categories.",
+                  "Summarize my latest document.",
+                ].map((prompt) => (
+                  <button key={prompt} onClick={() => setQuestion(prompt)}>
+                    {prompt} <span aria-hidden="true">↗</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {messages.map((message) => (
+              <ChatBubble key={message.id} message={message} />
+            ))}
+            <div className="bg-white text-slate-900 rounded-lg p-gutter-sm surface flex items-center gap-gutter-sm">
+              <input
+                disabled={busy}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && !e.nativeEvent.isComposing && send()
+                }
+                aria-label="Message AI Analyst"
+                className="flex-1 border-0 bg-transparent text-slate-900 font-body text-body-md placeholder:text-slate-600 focus:ring-0"
+                placeholder="Ask a question about your data…"
+                type="text"
+              />
+              <button
+                disabled={busy || !question.trim()}
+                onClick={send}
+                className="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2 rounded bg-brand-500 text-white font-label text-label-lg hover:bg-brand-600 transition-colors duration-state-change"
+                type="button"
+              >
+                <span>Send</span>
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined text-[18px]"
+                >
+                  send
+                </span>
+              </button>
+            </div>
+            <div ref={bottom} />
+          </section>
+
+          <aside className="lg:col-span-4 flex flex-col gap-gutter-md">
+            <div className="bg-white text-slate-900 rounded-lg p-gutter-lg surface flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-headline-sm text-slate-900">
+                Current session
+              </h2>
+              <p className="text-body-md">
+                {messages.length} messages ·{" "}
+                {datasets.find((d) => d.id === datasetId)?.filename ||
+                  "General analysis"}
+              </p>
+            </div>
+            <div className="bg-white text-slate-900 rounded-lg p-gutter-lg surface flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-headline-sm text-slate-900">
+                Recent conversations
+              </h2>
+              {!threads.length && (
+                <p className="text-sm text-slate-500">
+                  Your saved conversations will appear here.
+                </p>
+              )}
+              {threads.map((t) => (
+                <a
+                  key={t.id}
+                  className="block text-body-md p-2 rounded hover:bg-brand-50"
+                  href={"/chat?thread=" + t.id}
+                >
+                  {t.title}
+                </a>
+              ))}
+            </div>
+          </aside>
+        </div>
+      </main>
+    </Layout>
   );
 }
