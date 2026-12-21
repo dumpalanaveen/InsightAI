@@ -323,3 +323,4 @@ export default function Dashboard() {
     </Layout>
   );
 }
+function Empty({ text }) { return <p className="mt-8 text-center text-xs text-slate-400">{text}</p>; }

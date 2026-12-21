@@ -21,7 +21,7 @@ def get_or_create_conversation(
     dataset_id: Optional[str] = None,
 ) -> models.Conversation:
 
-    # 1. If conversation ID is provided, return it
+    # A conversation ID always refers to one explicit saved thread.
     if conversation_id:
         convo = (
             db.query(models.Conversation)
@@ -35,22 +35,10 @@ def get_or_create_conversation(
         if convo:
             return convo
 
-    # 2. If dataset is provided, reuse existing conversation
-    if dataset_id:
-        convo = (
-            db.query(models.Conversation)
-            .filter(
-                models.Conversation.owner_id == user_id,
-                models.Conversation.dataset_id == dataset_id,
-            )
-            .order_by(models.Conversation.created_at.desc())
-            .first()
-        )
+        return None
 
-        if convo:
-            return convo
-
-    # 3. Otherwise create a new conversation
+    # A new request without an ID starts a distinct thread. This permits
+    # multiple conversations over the same dataset, like ChatGPT chats.
     convo = models.Conversation(
         owner_id=user_id,
         dataset_id=dataset_id,

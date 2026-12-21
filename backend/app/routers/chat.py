@@ -1,14 +1,13 @@
-import json
-from functools import lru_cache
-
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.db import models
-from app.schemas.chat import ChatRequest, ChatResponse, ChatMessageOut, ConversationOut
+from app.schemas.chat import (
+    ChatRequest, ChatResponse, ChatMessageOut, ConversationOut,
+    ConversationCreate, ConversationUpdate,
+)
 from app.services import data_service, memory_service
 from app.services.agents.graph import build_graph
 
@@ -24,6 +23,12 @@ def chat(
     conversation = memory_service.get_or_create_conversation(
         db, user.id, payload.conversation_id, payload.dataset_id
     )
+    if conversation is None:
+        raise HTTPException(404, detail="Conversation not found")
+
+    if conversation.title == "New Conversation":
+        conversation.title = payload.message.strip()[:60] or "New Conversation"
+        db.commit()
 
     # Save the user's message (short-term memory)
     memory_service.add_message(db, conversation.id, "user", payload.message)
@@ -98,13 +103,73 @@ def list_conversations(db: Session = Depends(get_db), user: models.User = Depend
     ).all()
 
 
+@router.post("/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
+def create_conversation(
+    payload: ConversationCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    if payload.dataset_id:
+        dataset = db.query(models.Dataset).filter(
+            models.Dataset.id == payload.dataset_id,
+            models.Dataset.owner_id == user.id,
+        ).first()
+        if not dataset:
+            raise HTTPException(404, detail="Dataset not found")
+
+    conversation = models.Conversation(
+        owner_id=user.id,
+        dataset_id=payload.dataset_id,
+        title=(payload.title or "New Conversation")[:120],
+    )
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+    return conversation
+
+
+@router.patch("/conversations/{conversation_id}", response_model=ConversationOut)
+def rename_conversation(
+    conversation_id: str,
+    payload: ConversationUpdate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    convo = _get_owned_conversation(db, conversation_id, user.id)
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(400, detail="Conversation title cannot be empty")
+    convo.title = title[:120]
+    db.commit()
+    db.refresh(convo)
+    return convo
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    convo = _get_owned_conversation(db, conversation_id, user.id)
+    db.delete(convo)
+    db.commit()
+    return None
+
+
 @router.get("/conversations/{conversation_id}/messages", response_model=list[ChatMessageOut])
 def get_messages(conversation_id: str, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
-    convo = db.query(models.Conversation).filter(
-        models.Conversation.id == conversation_id, models.Conversation.owner_id == user.id
-    ).first()
-    if not convo:
-        raise HTTPException(404, detail="Conversation not found")
+    _get_owned_conversation(db, conversation_id, user.id)
     return db.query(models.ChatMessage).filter(models.ChatMessage.conversation_id == conversation_id).order_by(
         models.ChatMessage.created_at.asc()
     ).all()
+
+
+def _get_owned_conversation(db: Session, conversation_id: str, user_id: str) -> models.Conversation:
+    convo = db.query(models.Conversation).filter(
+        models.Conversation.id == conversation_id,
+        models.Conversation.owner_id == user_id,
+    ).first()
+    if not convo:
+        raise HTTPException(404, detail="Conversation not found")
+    return convo
