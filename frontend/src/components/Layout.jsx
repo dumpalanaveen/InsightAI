@@ -1,5 +1,5 @@
 import { NavLink, Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import ProfileMenu from "./ProfileMenu";
 import Brand, { Icon } from "./Brand";
 const sections = [
   ["dashboard", "Overview"],
@@ -9,7 +9,6 @@ const sections = [
   ["reports", "Reports"],
 ];
 export default function Layout({ children, error, busy }) {
-  const { logout } = useAuth();
   return (
     <div className="workspace">
       <header className="mast">
@@ -27,9 +26,7 @@ export default function Layout({ children, error, busy }) {
               <Icon name="add" />
               New analysis
             </Link>
-            <button onClick={logout} title="Sign out" aria-label="Sign out">
-              <Icon name="logout" />
-            </button>
+            <ProfileMenu />
           </div>
         </div>
       </header>

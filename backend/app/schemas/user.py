@@ -14,6 +14,7 @@ class UserLogin(BaseModel):
 
 
 class UserOut(BaseModel):
+    picture: str | None = None
     id: str
     full_name: str
     email: EmailStr

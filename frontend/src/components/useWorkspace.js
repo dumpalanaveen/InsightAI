@@ -7,7 +7,7 @@ const apis = {
   reports: reportAPI,
   threads: { list: chatAPI.conversations },
 };
-export function useWorkspace(keys) {
+export function useWorkspace(keys, { autoSelectDataset = true } = {}) {
   const [lists, setLists] = useState({});
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -55,7 +55,9 @@ export function useWorkspace(keys) {
         const data = Object.fromEntries(entries);
         setLists(data);
         if (data.datasets && !data.datasets.some((d) => d.id === datasetId))
-          setDatasetId(primary === "threads" ? "" : data.datasets[0]?.id || "");
+          setDatasetId(
+            autoSelectDataset && primary !== "threads" ? data.datasets[0]?.id || "" : "",
+          );
       })
       .catch(fail)
       .finally(() => {
@@ -64,7 +66,7 @@ export function useWorkspace(keys) {
     return () => {
       current = false;
     };
-  }, [keys]);
+  }, [keys, autoSelectDataset]);
   function remove(item) {
     if (confirm("Delete " + (item.title || item.filename) + "?"))
       run(async () => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Brand, { Icon } from "../components/Brand";
+import ProfileMenu from "../components/ProfileMenu";
 
 const features = [
   [
@@ -34,7 +35,7 @@ const modes = {
 };
 
 export default function Landing() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [question, setQuestion] = useState("");
   const [mode, setMode] = useState("Ask a question");
@@ -48,7 +49,7 @@ export default function Landing() {
     <div className="public-site">
       <div className="hero-navy" id="home">
         <header className="wrap bar">
-          <Brand logo="/insight-eye.svg" />
+          <Brand />
           <nav aria-label="Main navigation">
             <a href="#home">Home</a>
             <a href="#features">Features</a>
@@ -57,10 +58,13 @@ export default function Landing() {
           </nav>
           <div className="account">
             {user ? (
-              <Link className="button white" to="/dashboard">
-                Open workspace
-              </Link>
-            ) : (
+              <>
+                <Link className="button white" to="/dashboard">
+                  Open workspace
+                </Link>
+                <ProfileMenu />
+              </>
+            ) : !loading && (
               <>
                 <Link to="/login">Log in</Link>
                 <Link className="button white" to="/register">
@@ -258,7 +262,7 @@ export default function Landing() {
             <Link to="/reports">Reports</Link>
           </nav>
           <div>
-            <Brand logo="/insight-eye.svg" />
+            <Brand />
             <a className="back-top" href="#home">
               Back to top <span aria-hidden="true">↑</span>
             </a>

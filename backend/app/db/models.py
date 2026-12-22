@@ -31,11 +31,30 @@ class User(Base):
     full_name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    photo = relationship("UserPhoto", uselist=False, cascade="all, delete-orphan")
+
+    @property
+    def picture(self):
+        return self.photo.url if self.photo else None
 
     datasets = relationship("Dataset", back_populates="owner", cascade="all, delete")
     documents = relationship("Document", back_populates="owner", cascade="all, delete")
     conversations = relationship("Conversation", back_populates="owner", cascade="all, delete")
     preferences = relationship("UserPreference", back_populates="owner", cascade="all, delete")
+
+
+class UserPhoto(Base):
+    __tablename__ = "user_photos"
+
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    url = Column(String, nullable=False)
+
+
+class GoogleIdentity(Base):
+    __tablename__ = "google_identities"
+
+    subject = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
 
 
 class Dataset(Base):

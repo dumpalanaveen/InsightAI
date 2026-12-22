@@ -23,6 +23,7 @@ class Settings(BaseSettings):
 
     # Gemini
     GOOGLE_API_KEY: str = ""
+    GOOGLE_CLIENT_ID: str = "995468025212-1hpevpdaug777mpfvksjfh9rn05lcf8t.apps.googleusercontent.com"
     GEMINI_MODEL: str = "gemini-1.5-pro"
     GEMINI_EMBEDDING_MODEL: str = "models/embedding-001"
 

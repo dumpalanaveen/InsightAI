@@ -1,4 +1,5 @@
 import Brand from "./Brand";
+import GoogleSignIn from "./GoogleSignIn";
 export default function AuthPage({ register, children }) {
   return (
     <main className="auth-page">
@@ -19,6 +20,7 @@ export default function AuthPage({ register, children }) {
               ? "Get started with InsightAI."
               : "Log in to access your workspace."}
           </p>
+          <GoogleSignIn />
           {children}
         </div>
       </section>

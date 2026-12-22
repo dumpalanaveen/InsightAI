@@ -26,6 +26,7 @@ export function DatasetSelect({
   datasetId,
   setDatasetId,
   general,
+  emptyLabel,
   id,
 }) {
   return (
@@ -35,9 +36,9 @@ export function DatasetSelect({
       value={datasetId}
       onChange={(e) => setDatasetId(e.target.value)}
     >
-      {(general || !datasets.length) && (
+      {(emptyLabel || general || !datasets.length) && (
         <option value="">
-          {general ? "General analysis" : "Upload a dataset first"}
+          {emptyLabel || (general ? "General analysis" : "Upload a dataset first")}
         </option>
       )}
       {datasets.map((d) => (
@@ -144,16 +145,18 @@ export function ReportPreview({ report }) {
     };
   }, [report?.id]);
   return (
-    <div className="panel lg:col-span-7">
+    <div className="mt-5 border-t pt-5">
       <p className="text-label-md uppercase text-brand-500">
         Report preview
       </p>
-      <h2 className="font-headline text-headline-md my-3">
-        {report?.title || "Your PDF will appear here"}
-      </h2>
       {error && <p>Preview unavailable.</p>}
       {url && (
-        <object className="w-full h-[560px]" type="application/pdf" data={url}>
+        <object
+          className="mt-3 block w-full h-[max(640px,85vh)]"
+          aria-label={report.title}
+          type="application/pdf"
+          data={`${url}#navpanes=0&view=FitH`}
+        >
           <a href={url}>Open PDF</a>
         </object>
       )}
@@ -193,7 +196,7 @@ export function Charts({ datasetId }) {
   function chart(c, i) {
     const fig = JSON.parse(c.chart_json);
     return (
-      <article key={i} className="panel">
+      <article key={i} className="panel min-w-0">
         <h2 className="font-headline text-headline-sm">{c.title}</h2>
         <Plot
           data={fig.data}
@@ -202,8 +205,8 @@ export function Charts({ datasetId }) {
             width: undefined,
             title: undefined,
             autosize: true,
-            height: 300,
-            colorway: ["#125ebd", "#6eabdf", "#103653"],
+            height: fig.data[0]?.type === "heatmap" ? 440 : 340,
+            legend: { orientation: "h", y: -0.12 },
           }}
           useResizeHandler
           config={{ displayModeBar: false, responsive: true }}
@@ -240,9 +243,9 @@ export function Charts({ datasetId }) {
           ))}
         </article>
       </section>
-      <section className="grid lg:grid-cols-3 gap-gutter-lg">
+      <section className="grid lg:grid-cols-2 gap-gutter-lg">
         {rest.map(chart)}
-        <article className="panel">
+        <article className="panel col-span-full min-w-0 break-words">
           <h2 className="font-headline text-headline-sm">Recommendations</h2>
           <button disabled={loading} className="action my-4" onClick={generate}>
             {loading ? "Analyzing…" : "Generate insights"}

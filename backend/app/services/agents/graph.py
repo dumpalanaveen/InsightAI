@@ -11,6 +11,7 @@ multi-agent designs), then the graph is executed only through the
 selected nodes.
 """
 import json
+import re
 from typing import Optional
 
 from langgraph.graph import StateGraph, END
@@ -73,6 +74,14 @@ def supervisor_node(state: AgentState) -> AgentState:
     except Exception:
         agents, reasoning = (["data"] if state.get("dataset_id") else ["rag"]), "Fallback default route."
 
+    if not agents and re.search(
+        r"(?i)^(?:please\s+)?(?:generate|create|prepare|export|make)\b.{0,60}\breport\b",
+        state["user_message"].strip(),
+    ):
+        agents = ["report"]
+    if "report" in agents and state.get("document_ids") and not state.get("dataset_id"):
+        agents = list(dict.fromkeys(agents + ["rag"]))
+
     # Guard: don't route to agents whose prerequisites aren't met
     if not state.get("dataset_id"):
         agents = [a for a in agents if a not in ("data", "viz")]
@@ -81,6 +90,8 @@ def supervisor_node(state: AgentState) -> AgentState:
     if not agents:
         agents = ["rag"] if state.get("document_ids") else ["data"] if state.get("dataset_id") else []
 
+    if "report" in agents and state.get("dataset_id"):
+        agents = list(dict.fromkeys(agents + ["data", "recommendation"]))
     state["route"] = agents
     state["reasoning"] = reasoning
     state["agents_invoked"] = []
@@ -125,12 +136,13 @@ def recommendation_node(state: AgentState) -> AgentState:
     return state
 
 
-def make_report_node(get_dataset_label):
+def make_report_node(get_dataset_label, get_df):
     def _node(state: AgentState) -> AgentState:
         if "report" not in state.get("route", []):
             return state
         label = get_dataset_label(state.get("dataset_id"))
-        state = run_report_agent(state, label)
+        df = get_df(state["dataset_id"]) if state.get("dataset_id") else None
+        state = run_report_agent(state, label, df)
         state["agents_invoked"].append("report_agent")
         return state
     return _node
@@ -140,7 +152,7 @@ def synthesis_node(state: AgentState) -> AgentState:
     data_summary = (state.get("data_result") or {}).get("summary", "N/A")
     rag_answer = (state.get("rag_result") or {}).get("answer", "N/A")
     recommendations = state.get("recommendations") or "N/A"
-    report_note = "A PDF report was generated and attached." if state.get("report_path") else "N/A"
+    report_note = "The PDF is available on the Reports page." if state.get("report_path") else "N/A"
 
     final = gemini_service.generate(
         SYNTHESIS_PROMPT.format(
@@ -168,7 +180,7 @@ def build_graph(get_df, get_dataset_label):
     graph.add_node("rag_agent", rag_node)
     graph.add_node("viz_agent", make_viz_node(get_df))
     graph.add_node("recommendation_agent", recommendation_node)
-    graph.add_node("report_agent", make_report_node(get_dataset_label))
+    graph.add_node("report_agent", make_report_node(get_dataset_label, get_df))
     graph.add_node("synthesizer", synthesis_node)
 
     graph.set_entry_point("supervisor")

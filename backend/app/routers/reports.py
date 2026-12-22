@@ -96,16 +96,16 @@ def generate_report(
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    data_summary = data_service.get_dataset_summary(dataset)
+    df = data_service.load_dataframe(dataset.filepath)
+    data_summary = data_service.get_dataset_summary(df)
 
     recommendations = gemini_service.generate_recommendations(data_summary)
 
     filepath = report_service.generate_report_pdf(
-    title=f"Report for {dataset.filename}",
-    dataset_summary=f"Dataset: {dataset.filename}",
-    data_summary=data_summary,
-    recommendations=recommendations,
-)
+        title=dataset.filename,
+        df=df,
+        recommendations=recommendations,
+    )
 
     report = models.Report(
     title=f"{dataset.filename} Report",

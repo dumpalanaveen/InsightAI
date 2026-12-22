@@ -104,47 +104,44 @@ export default function Reports() {
           </button>
         </section>
 
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
-          <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-            <h2 className="font-headline text-headline-sm text-brand-900">
-              Generated Reports ({reports.length})
-            </h2>
-            {filtered.map((r) => (
-              <article
-                key={r.id}
-                className={
-                  "panel border-2 " +
-                  (selected?.id === r.id
-                    ? "border-brand-500"
-                    : "border-transparent")
-                }
+        <section className="flex flex-col gap-gutter-md">
+          <h2 className="font-headline text-headline-sm text-brand-900">
+            Generated Reports ({reports.length})
+          </h2>
+          {filtered.map((r) => (
+            <article
+              key={r.id}
+              className={
+                "panel border-2 " +
+                (selected?.id === r.id
+                  ? "border-brand-500"
+                  : "border-transparent")
+              }
+            >
+              <button
+                className="text-title-md text-left break-all"
+                onClick={() => select(r.id)}
               >
-                <button
-                  className="text-title-md text-left break-all"
-                  onClick={() => select(r.id)}
-                >
-                  {r.title}
+                {r.title}
+              </button>
+              <p className="text-body-sm my-2">{date(r.created_at)}</p>
+              <div className="flex flex-wrap gap-4 items-center">
+                <button className="action" onClick={() => download(r)}>
+                  Download PDF
                 </button>
-                <p className="text-body-sm my-2">{date(r.created_at)}</p>
-                <div className="flex flex-wrap gap-4 items-center">
-                  <button className="action" onClick={() => download(r)}>
-                    Download PDF
-                  </button>
-                  <a href="/chat">Ask AI Analyst</a>
-                  <Delete onClick={() => remove(r)} />
-                </div>
-              </article>
-            ))}
-            {!filtered.length && (
-              <p>
-                {search
-                  ? "No matching reports."
-                  : "You haven’t generated any reports yet."}
-              </p>
-            )}
-          </div>
-
-          <ReportPreview key={selected?.id} report={selected} />
+                <a href="/chat">Ask AI Analyst</a>
+                <Delete onClick={() => remove(r)} />
+              </div>
+              {selected?.id === r.id && <ReportPreview report={r} />}
+            </article>
+          ))}
+          {!filtered.length && (
+            <p>
+              {search
+                ? "No matching reports."
+                : "You haven’t generated any reports yet."}
+            </p>
+          )}
         </section>
       </main>
     </Layout>

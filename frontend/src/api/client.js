@@ -21,11 +21,13 @@ client.interceptors.response.use(
   (response) => response,
   (error) => {
     const requestUrl = error.config?.url || "";
-    const isAuthRequest = /\/api\/auth\/(login|register)$/.test(requestUrl);
+    const isAuthRequest = /\/api\/auth\/(login|register|google)$/.test(requestUrl);
 
     // Invalid credentials belong on the login form. Only expire the local
     // session when an authenticated endpoint rejects its bearer token.
-    if (error.response?.status === 401 && !isAuthRequest) {
+    const currentToken = localStorage.getItem("insightai_token");
+    if (error.response?.status === 401 && !isAuthRequest && currentToken &&
+        error.config?.headers?.Authorization === `Bearer ${currentToken}`) {
       localStorage.removeItem("insightai_token");
       localStorage.removeItem("insightai_user");
       if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
@@ -44,6 +46,8 @@ export default client;
 // --------------------
 
 export const authAPI = {
+  googleConfig: () => client.get("/api/auth/google/config"),
+  google: (credential, password) => client.post("/api/auth/google", { credential, password }),
   register: (data) => client.post("/api/auth/register", data),
 
   login: (data) => client.post("/api/auth/login", data),

@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -47,6 +49,7 @@ def chat(
     # Document scope: all of the user's uploaded documents for this MVP
     document_ids = [d.id for d in db.query(models.Document).filter(models.Document.owner_id == user.id).all()]
 
+    @lru_cache(maxsize=1)
     def get_df(dataset_id: str):
         dataset = db.query(models.Dataset).filter(
             models.Dataset.id == dataset_id, models.Dataset.owner_id == user.id
@@ -73,6 +76,15 @@ def chat(
     }
 
     result = graph.invoke(initial_state)
+
+    if result.get("report_path"):
+        db.add(models.Report(
+            title=f"{get_dataset_label(payload.dataset_id)} Report",
+            owner_id=user.id, dataset_id=payload.dataset_id,
+            filepath=result["report_path"],
+        ))
+        db.commit()
+        result["final_answer"] = (result.get("final_answer") or "") + "\n\n[View PDF in Reports](/reports)"
 
     # Persist any new insight to long-term memory
     if payload.dataset_id and result.get("data_result"):

@@ -15,7 +15,11 @@ import numpy as np
 def load_dataframe(filepath: str) -> pd.DataFrame:
     ext = os.path.splitext(filepath)[1].lower()
     if ext == ".csv":
-        return pd.read_csv(filepath)
+        try:
+            return pd.read_csv(filepath, encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            # Older Windows spreadsheet exports commonly use Windows-1252.
+            return pd.read_csv(filepath, encoding="cp1252")
     if ext in (".xlsx", ".xls"):
         return pd.read_excel(filepath)
     raise ValueError(f"Unsupported file type: {ext}")
@@ -103,8 +107,7 @@ def detect_outliers(df: pd.DataFrame, col: str) -> Dict[str, Any]:
         "upper_bound": float(upper),
     }
     
-def get_dataset_summary(dataset):
-    df = load_dataframe(dataset.filepath)
+def get_dataset_summary(df):
 
     stats = get_stats(df)
     correlations = detect_correlations(df)
@@ -118,6 +121,9 @@ Columns:
 
 Missing values:
 {stats['nulls']}
+
+Numeric statistics:
+{stats["describe"]}
 
 Strong correlations:
 {correlations[:5]}

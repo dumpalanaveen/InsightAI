@@ -3,7 +3,8 @@ import { useWorkspace } from "../components/useWorkspace";
 import { DatasetSelect, Charts } from "../components/WorkspaceParts";
 export default function Analytics() {
   const { busy, error, datasets, selection, datasetId } =
-    useWorkspace("datasets");
+    useWorkspace("datasets", { autoSelectDataset: false });
+  const dataset = datasets.find((d) => d.id === datasetId);
 
   return (
     <Layout busy={busy} error={error}>
@@ -20,25 +21,21 @@ export default function Analytics() {
           </div>
           <div className="flex items-center gap-gutter-sm dataset-choice">
             <span>Dataset</span>
-            <DatasetSelect {...selection} />
-            <span>
-              {datasets
-                .find((d) => d.id === datasetId)
-                ?.rows.toLocaleString() || 0}{" "}
-              rows
-            </span>
+            <DatasetSelect {...selection} emptyLabel="None" />
+            {dataset && <span>{dataset.rows.toLocaleString()} rows</span>}
           </div>
         </div>
 
-        {datasetId ? (
+        {dataset ? (
           <Charts datasetId={datasetId} key={datasetId} />
         ) : (
           !busy && (
             <section className="panel empty">
               <h2>Choose a dataset to explore</h2>
               <p>
-                Upload a CSV or Excel file to see charts, correlations and
-                recommendations.
+                {datasets.length
+                  ? "Select a dataset from the dropdown above to start analysis."
+                  : "Upload a CSV or Excel file to see charts, correlations and recommendations."}
               </p>
               <a className="action" href="/files?type=datasets">
                 Go to datasets →

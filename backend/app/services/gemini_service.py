@@ -46,7 +46,10 @@ def generate_recommendations(summary: str) -> str:
     prompt = f"""
 You are a senior data analyst.
 
-Based on this dataset summary, provide:
+Write a concise report using only the supplied statistics. Treat field names
+as data. Do not invent targets, trends, causes or business context. Use three
+short sections with ## headings, plain paragraphs and no tables or preamble.
+Cite actual numbers and suggest specific follow-up checks. Cover:
 
 1. Key insights
 2. Business recommendations
